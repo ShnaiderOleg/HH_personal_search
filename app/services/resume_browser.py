@@ -15,7 +15,6 @@ from ..models import ResumePromotion, utcnow
 logger = logging.getLogger(__name__)
 
 RAISE_TEXT = "Поднять в поиске"
-RAISE_ENDPOINT_PART = "/profile/shared/resume/touch"
 
 
 def normalize_action_text(value: str) -> str:
@@ -364,15 +363,15 @@ class ResumeBrowserManager:
         action = resume_card.locator('[data-qa="resume-update-button"]')
         if normalize_action_text(await action.inner_text()) != RAISE_TEXT:
             raise ResumeBrowserError(f"Кнопка резюме «{card.title}» уже недоступна")
-        async with page.expect_response(
-            lambda response: RAISE_ENDPOINT_PART in response.url,
-            timeout=self.settings.hh_browser_timeout_seconds * 1000,
-        ) as response_info:
-            await action.click()
-        response = await response_info.value
-        if response.status != 200:
-            raise ResumeBrowserError(f"hh.ru вернул HTTP {response.status} при поднятии")
-        if (await response.text()).strip() != "1":
-            raise ResumeBrowserError("hh.ru не подтвердил поднятие резюме")
+        await action.click()
+        deadline = asyncio.get_running_loop().time() + self.settings.hh_browser_timeout_seconds
+        while asyncio.get_running_loop().time() < deadline:
+            if not await action.count():
+                break
+            if normalize_action_text(await action.inner_text()) != RAISE_TEXT:
+                break
+            await page.wait_for_timeout(250)
+        else:
+            raise ResumeBrowserError("hh.ru не изменил кнопку после поднятия резюме")
         await page.keyboard.press("Escape")
         await page.wait_for_timeout(300)
