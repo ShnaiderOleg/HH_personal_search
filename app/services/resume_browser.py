@@ -18,6 +18,11 @@ RAISE_TEXT = "Поднять в поиске"
 RAISE_ENDPOINT_PART = "/profile/shared/resume/touch"
 
 
+def normalize_action_text(value: str) -> str:
+    """Схлопывает обычные и неразрывные пробелы из текста кнопок hh.ru."""
+    return " ".join(value.split())
+
+
 class ResumeBrowserError(RuntimeError):
     pass
 
@@ -36,7 +41,7 @@ class BrowserResume:
 
     @property
     def can_raise(self) -> bool:
-        return self.action_text == RAISE_TEXT
+        return normalize_action_text(self.action_text) == RAISE_TEXT
 
 
 def next_raise_at(row: ResumePromotion, interval_hours: int) -> datetime | None:
@@ -282,7 +287,9 @@ class ResumeBrowserManager:
                 "resume-card-link-"
             )
             action = card.locator('[data-qa="resume-update-button"]')
-            action_text = (await action.inner_text()).strip() if await action.count() else ""
+            action_text = (
+                normalize_action_text(await action.inner_text()) if await action.count() else ""
+            )
             if resume_id and title:
                 cards.append(
                     BrowserResume(resume_id, title, url, action_text, index)
@@ -355,7 +362,7 @@ class ResumeBrowserManager:
     async def _click_raise(self, page, card: BrowserResume) -> None:
         resume_card = page.locator('[data-qa="resume"]').nth(card.card_index)
         action = resume_card.locator('[data-qa="resume-update-button"]')
-        if (await action.inner_text()).strip() != RAISE_TEXT:
+        if normalize_action_text(await action.inner_text()) != RAISE_TEXT:
             raise ResumeBrowserError(f"Кнопка резюме «{card.title}» уже недоступна")
         async with page.expect_response(
             lambda response: RAISE_ENDPOINT_PART in response.url,

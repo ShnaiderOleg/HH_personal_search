@@ -19,6 +19,17 @@ def test_next_raise_is_24_hours_after_success():
     assert resume_browser.next_raise_at(row, 24) == moment + timedelta(hours=24)
 
 
+def test_raise_button_accepts_non_breaking_space():
+    card = resume_browser.BrowserResume(
+        resume_id="r1",
+        title="Директор ИТ",
+        url=None,
+        action_text="Поднять в\u00a0поиске",
+        card_index=0,
+    )
+    assert card.can_raise is True
+
+
 @pytest.mark.asyncio
 async def test_code_is_read_through_personal_assistant(monkeypatch):
     class Response:
