@@ -58,7 +58,10 @@ async def request_hh_code(settings: Settings, since: datetime) -> str | None:
         "method": "tools/call",
         "params": {
             "name": "hh_login_code",
-            "arguments": {"after": since.astimezone(timezone.utc).isoformat()},
+            "arguments": {
+                "after": since.astimezone(timezone.utc).isoformat(),
+                "email": settings.hh_login_email,
+            },
         },
     }
     headers = {"Authorization": f"Bearer {settings.personal_assistant_mcp_key}"}

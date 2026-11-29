@@ -46,6 +46,7 @@ async def test_code_is_read_through_personal_assistant(monkeypatch):
             assert url == "http://assistant/mcp"
             assert headers["Authorization"].startswith("Bearer ")
             assert json["params"]["name"] == "hh_login_code"
+            assert json["params"]["arguments"]["email"] == "Alek_s@mail.ru"
             return Response()
 
     monkeypatch.setattr(resume_browser.httpx, "AsyncClient", Client)
@@ -53,6 +54,7 @@ async def test_code_is_read_through_personal_assistant(monkeypatch):
         _env_file=None,
         personal_assistant_mcp_url="http://assistant/mcp",
         personal_assistant_mcp_key="secret-from-env",
+        hh_login_email="Alek_s@mail.ru",
     )
     code = await resume_browser.request_hh_code(
         settings, datetime(2026, 11, 29, tzinfo=timezone.utc)
