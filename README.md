@@ -16,6 +16,7 @@
 - Email-дайджест (опционально).
 - Веб-дашборд: статистика, график новых вакансий за 30 дней, фильтры, избранное.
 - Опция парсинга под своим аккаунтом через cookies (риск бана аккаунта).
+- Серверное автоподнятие выбранных резюме через Playwright/Chromium: проверка раз в 8 часов, поднятие не чаще раза в 24 часа.
 
 ## Установка
 
@@ -39,6 +40,14 @@ Copy-Item .env.example .env
 4. `STATIC_VERSION` — необязательная версия URL для CSS/JavaScript. Если оставить пустой,
    приложение автоматически использует хеш содержимого `style.css` и `app.js`. При необходимости
    можно задать версию вручную, например короткий Git commit SHA.
+5. Для автоподнятия резюме:
+   - в PersonalAssistant выпустите узкий ключ: `python -m assistant.main key --name hhsearch --role resume`;
+   - сохраните ключ только в `.env` HHSearch как `PERSONAL_ASSISTANT_MCP_KEY`;
+   - задайте `HH_LOGIN_EMAIL`, включите `HH_RESUME_AUTOMATION_ENABLED=true`;
+   - установите серверный Chromium: `python -m playwright install --with-deps chromium`;
+   - откройте `/resumes`, обновите список и отметьте нужные резюме.
+
+Chromium работает на Debian-сервере в headless-режиме и хранит сессию в игнорируемом Git каталоге `data/hh-browser-profile`. При истечении сессии HHSearch запрашивает код только через MCP-метод PersonalAssistant роли `resume`; прямого доступа к почтовому паролю у HHSearch нет.
 
 ## Запуск
 
@@ -101,6 +110,10 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 | GET | `/api/stats?days=30` | статистика для графиков |
 | POST | `/api/poll/run` | ручной запуск поллинга |
 | POST | `/api/notify/test` | тестовое Telegram-сообщение |
+| GET | `/api/resumes` | список резюме и состояние серверного браузера |
+| POST | `/api/resumes/sync` | обновить список из страницы профиля hh.ru |
+| PATCH | `/api/resumes/{id}` | включить или выключить автоподнятие |
+| POST | `/api/resumes/run` | проверить и поднять только разрешённые по времени резюме |
 
 ## Тесты
 

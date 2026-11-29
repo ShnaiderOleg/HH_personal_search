@@ -9,6 +9,7 @@ os.environ["TG_BOT_TOKEN"] = ""
 os.environ["TG_CHAT_IDS"] = ""
 os.environ["SMTP_HOST"] = ""
 os.environ["EMAIL_TO"] = ""
+os.environ["HH_RESUME_AUTOMATION_ENABLED"] = "false"
 
 import pytest
 from fastapi.testclient import TestClient
@@ -30,6 +31,7 @@ def _wipe():
     try:
         for table in reversed(
             [
+                "resume_promotions",
                 "telegram_vacancy_messages",
                 "notification_log",
                 "search_vacancies",

@@ -111,3 +111,20 @@ class TelegramVacancyMessage(Base):
     chat_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     message_id: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResumePromotion(Base):
+    """Выбор пользователя и состояние браузерного автоподнятия резюме."""
+
+    __tablename__ = "resume_promotions"
+
+    resume_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    title: Mapped[str] = mapped_column(String(300), default="")
+    url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    auto_raise: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    available: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    remote_status: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)

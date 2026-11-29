@@ -10,9 +10,13 @@ function fmtDate(iso) {
 
 async function api(path, options) {
   const resp = await fetch(path, options);
-  if (!resp.ok) throw new Error(`${path} -> ${resp.status}`);
   const text = await resp.text();
-  return text ? JSON.parse(text) : null;
+  let data = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch (e) { data = null; }
+  }
+  if (!resp.ok) throw new Error(data && data.detail ? data.detail : `${path} -> ${resp.status}`);
+  return data;
 }
 
 // --- Дашборд: статистика + график ---
@@ -297,6 +301,47 @@ function initSearchControls() {
   });
 }
 
+function initResumeAutomation() {
+  const msg = document.getElementById("resumes-msg");
+  document.querySelectorAll(".resume-auto-toggle").forEach((checkbox) => {
+    checkbox.addEventListener("change", async () => {
+      checkbox.disabled = true;
+      try {
+        await api(`/api/resumes/${encodeURIComponent(checkbox.dataset.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auto_raise: checkbox.checked }),
+        });
+        if (msg) msg.textContent = checkbox.checked ? "Автоподнятие включено." : "Автоподнятие выключено.";
+      } catch (e) {
+        checkbox.checked = !checkbox.checked;
+        if (msg) msg.textContent = `Ошибка: ${e.message}`;
+      } finally {
+        checkbox.disabled = false;
+      }
+    });
+  });
+
+  const bind = (id, path, pending, done) => {
+    const button = document.getElementById(id);
+    if (!button) return;
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      if (msg) msg.textContent = pending;
+      try {
+        const data = await api(path, { method: "POST" });
+        if (msg) msg.textContent = done(data);
+        setTimeout(() => location.reload(), 700);
+      } catch (e) {
+        if (msg) msg.textContent = `Ошибка: ${e.message}`;
+        button.disabled = false;
+      }
+    });
+  };
+  bind("resumes-sync", "/api/resumes/sync", "Открываю hh.ru в серверном браузере…", (d) => `Найдено резюме: ${d.found}.`);
+  bind("resumes-run", "/api/resumes/run", "Проверяю допустимое время…", (d) => `Проверено: ${d.checked}, поднято: ${d.raised}.`);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   loadStats();
   initFavorites();
@@ -307,4 +352,5 @@ document.addEventListener("DOMContentLoaded", () => {
   initSearchEdit();
   initPollNow();
   initSearchControls();
+  initResumeAutomation();
 });

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Резюме — HHSearch{% endblock %}
+{% block content %}
+<section class="panel">
+  <h2>Автоподнятие резюме</h2>
+  <p class="muted">Сервер проверяет страницу раз в 8 часов. Выбранное резюме поднимается не чаще одного раза за 24 часа.</p>
+  {% if browser_status %}
+  <dl class="connection-status">
+    <div><dt>Автоматизация</dt><dd>{{ "включена" if browser_status.enabled else "выключена в .env" }}</dd></div>
+    <div><dt>Авторизация</dt><dd>{{ browser_status.auth_state }}</dd></div>
+    <div><dt>Последняя проверка</dt><dd>{{ fmt_dt(browser_status.last_run_at) }}</dd></div>
+  </dl>
+  {% if browser_status.last_error %}<p class="notice error">{{ browser_status.last_error }}</p>{% endif %}
+  {% endif %}
+  <div class="form-buttons">
+    <button type="button" id="resumes-sync">Обновить список из hh.ru</button>
+    <button type="button" class="secondary" id="resumes-run">Проверить поднятие сейчас</button>
+    <span id="resumes-msg" class="muted"></span>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Мои резюме</h2>
+  {% if resumes %}
+  <div class="resume-list">
+    {% for resume in resumes %}
+    <article class="resume-row{% if not resume.available %} unavailable{% endif %}">
+      <label>
+        <input class="resume-auto-toggle" type="checkbox" data-id="{{ resume.resume_id }}"
+               {% if resume.auto_raise %}checked{% endif %} {% if not resume.available %}disabled{% endif %}>
+        <span><strong>{{ resume.title }}</strong><br><small class="muted">{{ resume.remote_status or "Статус не определён" }}</small></span>
+      </label>
+      <div class="resume-meta">
+        <span>Последнее успешное: {{ fmt_dt(resume.last_success_at) }}</span>
+        <span>Следующее: {{ fmt_dt(next_times.get(resume.resume_id)) }}</span>
+        {% if resume.last_error %}<span class="error">{{ resume.last_error }}</span>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">Список пуст. Нажмите «Обновить список из hh.ru».</p>
+  {% endif %}
+</section>
+{% endblock %}

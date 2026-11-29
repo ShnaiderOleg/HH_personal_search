@@ -10,9 +10,11 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_session
-from ..models import EMPTY_STATUS, Search, Vacancy
+from ..models import EMPTY_STATUS, ResumePromotion, Search, Vacancy
 from ..ai import get_ai_model, load_ai_models
 from ..services.vacancy_service import salary_label
+from ..services.resume_browser import next_raise_at
+from ..state import get_resume_browser_manager
 from ..timeutil import fmt_dt
 
 router = APIRouter()
@@ -73,6 +75,28 @@ def searches_page(request: Request, db: Session = Depends(get_session)):
             "searches": searches,
             "ai_models": load_ai_models(),
             "ai_model_labels": ai_model_labels,
+        },
+    )
+
+
+@router.get("/resumes", response_class=HTMLResponse)
+def resumes_page(request: Request, db: Session = Depends(get_session)):
+    settings = get_settings()
+    rows = db.query(ResumePromotion).order_by(ResumePromotion.title.asc()).all()
+    manager = get_resume_browser_manager()
+    return templates.TemplateResponse(
+        request,
+        "resumes.html",
+        {
+            "active_page": "resumes",
+            "resumes": rows,
+            "browser_status": manager.status() if manager else None,
+            "next_times": {
+                row.resume_id: next_raise_at(
+                    row, settings.hh_resume_raise_interval_hours
+                )
+                for row in rows
+            },
         },
     )
 

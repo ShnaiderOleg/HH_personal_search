@@ -11,10 +11,10 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import get_session
 from ..ai import AIClient, get_ai_model
-from ..models import EMPTY_STATUS, Search, SearchVacancy, Vacancy, utcnow
+from ..models import EMPTY_STATUS, ResumePromotion, Search, SearchVacancy, Vacancy, utcnow
 from ..notifications import telegram as telegram_notifier
 from ..services.vacancy_service import salary_label
-from ..state import get_poller
+from ..state import get_poller, get_resume_browser_manager
 from ..timeutil import ensure_utc
 from .. import areas as areas_service
 
@@ -38,6 +38,10 @@ class SearchPatch(BaseModel):
 
 class VacancyStatus(BaseModel):
     status: str | None = Field(default=None, max_length=30)
+
+
+class ResumePromotionPatch(BaseModel):
+    auto_raise: bool
 
 
 def _search_out(search: Search) -> dict:
@@ -76,6 +80,25 @@ def _vacancy_out(vacancy: Vacancy, search_ids: list[int] | None = None) -> dict:
         "applied_at": ensure_utc(vacancy.applied_at),
         "match_score": vacancy.match_score,
         "search_ids": search_ids or [],
+    }
+
+
+def _resume_out(row: ResumePromotion) -> dict:
+    settings = get_settings()
+    from ..services.resume_browser import next_raise_at
+
+    return {
+        "resume_id": row.resume_id,
+        "title": row.title,
+        "url": row.url,
+        "auto_raise": row.auto_raise,
+        "available": row.available,
+        "remote_status": row.remote_status,
+        "last_seen_at": ensure_utc(row.last_seen_at),
+        "last_attempt_at": ensure_utc(row.last_attempt_at),
+        "last_success_at": ensure_utc(row.last_success_at),
+        "next_raise_at": next_raise_at(row, settings.hh_resume_raise_interval_hours),
+        "last_error": row.last_error,
     }
 
 
@@ -143,6 +166,59 @@ def delete_search(search_id: int, db: Session = Depends(get_session)):
         raise HTTPException(404, "Поиск не найден")
     db.delete(search)
     db.commit()
+
+
+# --- Резюме / браузерное автоподнятие ---
+
+@router.get("/resumes")
+def list_resumes(db: Session = Depends(get_session)):
+    manager = get_resume_browser_manager()
+    rows = db.query(ResumePromotion).order_by(ResumePromotion.title.asc()).all()
+    return {
+        "browser": manager.status() if manager else None,
+        "items": [_resume_out(row) for row in rows],
+    }
+
+
+@router.patch("/resumes/{resume_id}")
+def patch_resume(
+    resume_id: str,
+    payload: ResumePromotionPatch,
+    db: Session = Depends(get_session),
+):
+    row = db.get(ResumePromotion, resume_id)
+    if row is None:
+        raise HTTPException(404, "Резюме не найдено; сначала обновите список")
+    if payload.auto_raise and not row.available:
+        raise HTTPException(409, "Резюме сейчас не найдено на странице hh.ru")
+    row.auto_raise = payload.auto_raise
+    if not payload.auto_raise:
+        row.last_error = None
+    db.commit()
+    db.refresh(row)
+    return _resume_out(row)
+
+
+@router.post("/resumes/sync")
+async def sync_resumes():
+    manager = get_resume_browser_manager()
+    if manager is None:
+        raise HTTPException(503, "Браузерный менеджер не запущен")
+    count = await manager.sync_resumes()
+    if manager.last_error:
+        raise HTTPException(502, manager.last_error)
+    return {"found": count}
+
+
+@router.post("/resumes/run")
+async def run_resume_automation():
+    manager = get_resume_browser_manager()
+    if manager is None:
+        raise HTTPException(503, "Браузерный менеджер не запущен")
+    result = await manager.run_due()
+    if manager.last_error:
+        raise HTTPException(502, manager.last_error)
+    return result
 
 
 # --- Вакансии ---

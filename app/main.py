@@ -10,6 +10,7 @@ from .db import init_db
 from .poller import Poller
 from .notifications.telegram import TelegramReactionPoller
 from .routers import api, pages
+from .services.resume_browser import ResumeBrowserManager
 from .state import state
 
 logging.basicConfig(
@@ -32,7 +33,12 @@ async def lifespan(_app: FastAPI):
     reaction_poller = TelegramReactionPoller(settings)
     state.telegram_reaction_poller = reaction_poller
     reaction_poller.start()
+    resume_manager = ResumeBrowserManager(settings)
+    state.resume_browser_manager = resume_manager
+    resume_manager.start()
     yield
+    resume_manager.shutdown()
+    state.resume_browser_manager = None
     await reaction_poller.stop()
     state.telegram_reaction_poller = None
     poller.shutdown()

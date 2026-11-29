@@ -20,6 +20,24 @@ class Settings(BaseSettings):
     )
     hh_session_cookies: str = ""
 
+    # Автоподнятие резюме через отдельный Chromium на сервере.
+    hh_resume_automation_enabled: bool = False
+    hh_login_email: str = ""
+    hh_resumes_url: str = "https://hh.ru/applicant/profile/me"
+    hh_browser_profile_dir: Path = BASE_DIR / "data" / "hh-browser-profile"
+    hh_browser_executable_path: str = ""
+    hh_browser_headless: bool = True
+    hh_browser_timeout_seconds: int = 45
+    hh_resume_check_interval_minutes: int = 480
+    hh_resume_raise_interval_hours: int = 24
+    hh_resume_action_delay_seconds: int = 3
+    hh_login_code_timeout_seconds: int = 120
+    hh_login_code_poll_seconds: int = 5
+
+    # Узкий MCP-ключ PersonalAssistant роли resume; секрет хранится только в .env.
+    personal_assistant_mcp_url: str = "http://127.0.0.1:18080/mcp"
+    personal_assistant_mcp_key: str = ""
+
     # scraping / polling
     poll_interval_minutes: int = 120
     request_delay_seconds: float = 3.0
