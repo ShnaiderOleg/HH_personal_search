@@ -219,7 +219,10 @@ class ResumeBrowserManager:
                 await enter.click()
             mail_radio = page.get_by_role("radio", name="Почта", exact=True)
             await mail_radio.wait_for(state="visible", timeout=15000)
-            await mail_radio.check()
+            # В текущей вёрстке hh.ru сам input перекрыт видимым span сегмента.
+            # Радиокнопка уже найдена по роли и подписи, поэтому меняем состояние
+            # напрямую, не ожидая обычной проверки pointer-events.
+            await mail_radio.check(force=True)
             login_input = page.locator('input[type="email"], input[type="text"]').first
         await login_input.wait_for(state="visible", timeout=15000)
         await login_input.fill(self.settings.hh_login_email)
