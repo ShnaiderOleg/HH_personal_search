@@ -259,7 +259,10 @@ class ResumeBrowserManager:
         for name in ("Понятно", "Закрыть"):
             button = page.get_by_role("button", name=name, exact=True)
             if await button.count() and await button.first.is_visible():
-                await button.first.click()
+                # После входа hh.ru кратко оставляет поверх страницы
+                # анимационный overlay, который перехватывает pointer-events.
+                # Кнопка уже однозначно найдена по роли и подписи.
+                await button.first.click(force=True)
                 await page.wait_for_timeout(200)
         await page.keyboard.press("Escape")
 
