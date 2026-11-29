@@ -212,6 +212,10 @@ class ResumeBrowserManager:
             raise ResumeAuthRequired("Сессия hh.ru истекла, HH_LOGIN_EMAIL не настроен")
 
         started = datetime.now(timezone.utc)
+        change_email = page.get_by_role("button", name="Изменить почту", exact=True)
+        if await change_email.is_visible():
+            await change_email.click()
+            await page.wait_for_timeout(500)
         login_input = page.locator('input[type="email"], input[type="text"]').first
         if not await login_input.is_visible():
             enter = page.get_by_role("button", name="Войти", exact=True)
